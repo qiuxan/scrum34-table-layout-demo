@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCRUM-34 · Transactions table layout · before / after</title>
+<style>
+  :root {
+    --bg: #f7f8f8; --panel: #ffffff; --panel-soft: #f1f5f2; --line: #dfe5e1; --line-strong: #c9d4cd;
+    --text: #17201b; --muted: #647067; --muted-2: #8a958d;
+    --green: #315f45; --green-soft: #e5f0e9; --orange: #a9602f; --orange-soft: #f8eadf;
+    --red: #a54848; --red-soft: #f7e5e5; --blue: #365f8d; --blue-soft: #e5edf7;
+    --amber: #b7791f; --amber-soft: #fdf3e1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header.page { padding: 28px 32px 8px; max-width: 1200px; }
+  .eyebrow { color: var(--green); font-size: 12px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { margin: 6px 0 8px; font-size: 28px; letter-spacing: -.02em; }
+  header.page p { margin: 6px 0; color: var(--muted); line-height: 1.5; max-width: 900px; }
+  .controls { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 18px; align-items: center;
+    padding: 12px 32px; background: rgb(247 248 248 / 94%); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  .controls .label { font-size: 11px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 9px; overflow: hidden; background: #fff; }
+  .seg button { border: 0; background: transparent; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--green); color: #fff; }
+  .note { font-size: 12px; color: var(--muted); }
+  main { padding: 18px 32px 60px; }
+  .version { margin-bottom: 34px; }
+  .version-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+  .version-head h2 { margin: 0; font-size: 18px; }
+  .tag { font-size: 11px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; }
+  .tag.before { background: var(--red-soft); color: var(--red); }
+  .tag.after { background: var(--green-soft); color: var(--green); }
+  .metrics { display: flex; flex-wrap: wrap; gap: 8px; }
+  .metric { font-size: 12px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--muted); }
+  .metric b { color: var(--text); }
+  .metric.bad b { color: var(--red); }
+  .metric.good b { color: var(--green); }
+  .stage { overflow: hidden; }
+  .scaler { transform-origin: 0 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+  .card-head strong { font-size: 16px; }
+  .card-head span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .fake-btns { display: flex; gap: 8px; }
+  .fake-btns i { font-style: normal; font-size: 13px; font-weight: 800; padding: 9px 13px; border: 1px solid var(--line-strong); border-radius: 8px; }
+  .fake-btns i.primary { background: var(--green); color: #fff; border-color: var(--green); }
+
+  /* shared cell content */
+  .dot { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; display: inline-block; }
+  .c1 { background: #2f3a7a; } .c2 { background: #245c46; } .c3 { background: #6a2d5c; } .c4 { background: #6b5a1d; } .c5 { background: #7a4a22; } .c0 { background: var(--muted-2); }
+  .group-pill { display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px; border-radius: 999px;
+    background: var(--panel-soft); color: var(--muted); font-size: 12px; font-weight: 800; white-space: nowrap; }
+  .group-income { background: var(--green-soft); color: var(--green); }
+  .group-essential { background: var(--blue-soft); color: var(--blue); }
+  .group-non-essential { background: var(--orange-soft); color: var(--orange); }
+  .group-excluded { background: var(--red-soft); color: var(--red); }
+  .negative, .v-before td.negative, .v-after td.negative { color: var(--red); }
+  .icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--red); }
+  .picker { position: relative; }
+  .picker-trigger { min-height: 34px; width: 100%; display: flex; align-items: center; gap: 8px; border: 1px solid transparent;
+    border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  .picker-trigger:hover { border-color: var(--line); background: #fff; }
+  .picker-trigger.empty { color: var(--muted); }
+  .picker-trigger::after { content: ''; position: absolute; right: 10px; top: 16px; border-left: 4px solid transparent;
+    border-right: 4px solid transparent; border-top: 5px solid var(--muted); }
+  .clamp-hit td { background: var(--amber-soft) !important; }
+  .clamp-hit td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+  body.no-highlight .clamp-hit td { background: transparent !important; box-shadow: none !important; }
+
+  /* ===== BEFORE: verbatim copy of current transaction-table.component.css + picker min-width ===== */
+  .v-before .table-wrap { overflow-x: auto; }
+  .v-before table { width: 100%; min-width: 920px; border-collapse: collapse; }
+  .v-before th, .v-before td { padding: 13px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  .v-before th, .v-after th { color: var(--muted); font-size: 11px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; }
+  .v-before td, .v-after td { color: var(--text); font-size: 13px; }
+  .v-before .category-chip { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .v-before .description { display: -webkit-box; max-width: 320px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; }
+  .v-before .amount-col { text-align: right; font-weight: 800; white-space: nowrap; }
+  .v-before .actions-col { width: 1%; text-align: right; }
+  .v-before .picker { min-width: 220px; }
+  .v-before .picker-trigger { padding: 0 28px 0 10px; }
+  .v-before .expand, .v-before colgroup { display: none; }
+
+  /* ===== AFTER: proposed plan 1 ===== */
+  .v-after .table-wrap { overflow-x: auto; }
+  .v-after table { width: 100%; min-width: 960px; border-collapse: collapse; table-layout: fixed; }
+  .v-after col.c-date { width: 92px; }   .v-after col.c-bank { width: 52px; }
+  .v-after col.c-sub { width: 176px; }   .v-after col.c-cat { width: 124px; }
+  .v-after col.c-group { width: 112px; } .v-after col.c-month { width: 72px; }
+  .v-after col.c-amount { width: 96px; } .v-after col.c-actions { width: 46px; }
+  /* Description column has no width: it takes all remaining space */
+  .v-after th, .v-after td { padding: 12px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+  .v-after th:first-child, .v-after td:first-child { padding-left: 14px; }
+  .v-after .nowrap { white-space: nowrap; }
+  .v-after .desc-cell { padding-right: 14px; }
+  .v-after .description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; overflow-wrap: anywhere; }
+  .v-after .description.expanded { display: block; -webkit-line-clamp: unset; }
+  .v-after .expand { display: none; margin-top: 3px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12px;
+    font-weight: 700; color: var(--green); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .v-after .expand.show { display: inline-block; }
+  .v-after .expand:focus-visible, .v-after .picker-trigger:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: 4px; }
+  .v-after .picker { min-width: 0; }
+  .v-after .picker-trigger { padding: 4px 22px 4px 6px; line-height: 1.3; }
+  .v-after .picker-trigger::after { right: 6px; }
+  .v-after .category-chip { display: flex; align-items: center; gap: 7px; min-width: 0; line-height: 1.3; }
+  .v-after .category-chip .txt { overflow-wrap: break-word; min-width: 0; }
+  .v-after .amount-col { text-align: right; font-weight: 800; white-space: nowrap; }
+  .v-after .actions-col { text-align: right; padding-right: 8px; }
+
+  footer { padding: 0 32px 40px; color: var(--muted); font-size: 12px; line-height: 1.6; max-width: 1000px; }
+  code { background: #eef2ef; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+<header class="page">
+  <div class="eyebrow">SCRUM-34 · design preview</div>
+  <h1>Transactions table: wider Description, compact classification columns</h1>
+  <p>The <b>Before</b> table uses the current production CSS unchanged. The <b>After</b> table shows the proposed fix:
+     fixed widths for the compact columns, Description takes all remaining space, tighter padding on Sub-category/Category/Group,
+     and a keyboard/touch-friendly <i>Show more</i> for genuinely long descriptions.</p>
+  <p>Pick a viewport: the table container is rendered at the width the live app gives it at that browser width (measured).
+     Wider-than-your-screen previews are scaled down to fit, without changing the layout. Rows highlighted in amber are descriptions cut off with an ellipsis.
+     <b>All transaction data on this page is made up.</b></p>
+</header>
+
+<div class="controls">
+  <div><span class="label">Viewport</span>
+    <span class="seg" id="widths">
+      <button data-w="768">768</button><button data-w="1024">1024</button><button data-w="1280" aria-pressed="true">1280</button><button data-w="1440">1440</button><button data-w="1920">1920</button>
+    </span>
+  </div>
+  <div><span class="label">Show</span>
+    <span class="seg" id="views">
+      <button data-v="both" aria-pressed="true">Both</button><button data-v="before">Before</button><button data-v="after">After</button>
+    </span>
+  </div>
+  <label class="note"><input type="checkbox" id="hl" checked> Highlight truncated rows</label>
+  <span class="note" id="tw"></span>
+</div>
+
+<main>
+  <section class="version" data-version="before">
+    <div class="version-head"><span class="tag before">Before</span><h2>Current production layout</h2><div class="metrics" id="m-before"></div></div>
+    <div class="stage"><div class="scaler"><div class="card v-before"></div></div></div>
+  </section>
+  <section class="version" data-version="after">
+    <div class="version-head"><span class="tag after">After</span><h2>Proposed (plan 1)</h2><div class="metrics" id="m-after"></div></div>
+    <div class="stage"><div class="scaler"><div class="card v-after"></div></div></div>
+  </section>
+</main>
+
+<footer>
+  <p><b>What changed in “After”</b> (CSS-only, plus a small expand toggle):
+  <code>table-layout: fixed</code> with a <code>&lt;colgroup&gt;</code> — Date 92 · Bank 52 · Sub-category 176 · Category 124 · Group 112 · Month 72 · Amount 96 · Actions 46 px, Description = the rest;
+  removed <code>max-width: 320px</code> on the description; sub-category picker <code>min-width: 220px → 0</code> inside the table only;
+  cell padding <code>13px 14px → 12px 8px</code>; Date/Month no longer wrap; long sub-category/category names wrap to a second line instead of forcing the column wider;
+  descriptions still clamp at 2 lines as a safety net, and a <i>Show more / Show less</i> button appears only when text is actually clamped.
+  Table <code>min-width: 960px</code> so narrow screens scroll horizontally instead of squeezing Description.
+  Font size, colours, fields and interactions are unchanged.</p>
+  <p>The dropdowns here are static replicas — the real picker opens a searchable list.</p>
+</footer>
+
+<script>
+// Table container width the live app gives the transactions table at each viewport (measured in the running app).
+const TABLE_AREA = { 768: 710, 1024: 966, 1280: 990, 1440: 1150, 1920: 1306 };
+
+// Synthetic, invented data (lengths mirror real Amex exports: mostly 15–39 chars, plus a couple of very long ones).
+const C = { groc: ['Grocery','c1'], eat: ['Eat Out','c2'], shop: ['Shopping','c3'], home: ['Home Improvement','c4'], util: ['Utility','c2'],
+            trans: ['Transport','c5'], xfer: ['Transfers & Payments','c4'], ins: ['Insurance','c3'], health: ['Health','c2'], online: ['Online Shopping','c1'], none: ['Uncategorised','c0'] };
+const rows = [
+  ['2026-06-30','FRESHWAY MARKET 412       NORTHVALE','groc','Grocery / Supermarket','Essential',-57.15],
+  ['2026-06-30','PAYPAL *BURGERSHACK BS     01300555121','eat','Eat Out / Fast Food','Non-essential',-10.00],
+  ['2026-06-29','ONLINE RETAIL* SHOPLY AU  HARBOURTON','online','Online Shopping / Marketplace','Non-essential',-15.99],
+  ['2026-06-29','DIRECT DEBIT RECEIVED - THANK YOU','xfer','Transfers & Payments / Credit Card Payment','Excluded',3048.76],
+  ['2026-06-28','LAKESIDE VALE LAKESIDE VALE','none',null,null,-15.30],
+  ['2026-06-27','FRESHWAY CENTRAL STATION  HARBOURTON','groc','Grocery / Supermarket','Essential',-2.80],
+  ['2026-06-26','PAYPAL *MOBILENET  01300555300','util','Utility / Mobile','Essential',-50.00],
+  ['2026-06-23','PAWS & CO PET SUPPLIES HARBOURTON','home','Pets / Pet Food / Vet','Essential',-78.37],
+  ['2026-06-22','TOOLYARD-RIVERSIDE W RIVERSIDE PARK','home','Home Improvement / Hardware / Renovation','Non-essential',-12.72],
+  ['2026-06-20','FRESHWAY - EASTGATE #7 EASTGATE NORTH','groc','Grocery / Supermarket','Essential',-77.11],
+  ['2026-06-20','SUMMIT OUTDOORS ELMWOOD ELMWOOD FIELDS','shop','Shopping / Outdoor Clothing / Equipment','Non-essential',-149.99],
+  ['2026-06-16','FRESHWAY ELMWOOD FIELDS # ELMWOOD FIELDS','groc','Grocery / Supermarket','Essential',-41.06],
+  ['2026-06-16','THE HEALTH FUND CONTRIBU HARBOURTON','ins','Insurance / Life / Income Protection','Essential',-212.40],
+  ['2026-06-14','QUICKSTOP FUEL NORTHVALE 13 NORTHVALE','trans','Transport / Petrol / Fuel','Essential',-64.50],
+  ['2026-06-13','Live Payments*CORNERBREWCO HARBOURTON','eat','Eat Out / Restaurant / Cafe','Non-essential',-19.86],
+  ['2026-06-12','CITYPARK HARBOURTON','trans','Transport / Parking','Essential',-8.00],
+  ['2026-06-10','DAILYMART 3185 RIVERSI RIVERSIDE PARK','groc','Grocery / Supermarket','Essential',-93.25],
+  ['2026-06-10','PHARMA PLUS RIVERSIDE BROAD RIVERSIDE','health','Health / Pharmacy','Essential',-23.90],
+  ['2026-06-09','SOFTWARE STORE EVERGREEN AU M AUSTRALIA','shop','Shopping / Electronics','Non-essential',-16.99],
+  ['2026-06-07','PAYPAL *STREAMFLIX ENTERTAINMENT SERVICES INTERNATIONAL PTY LTD REF 88214093 HARBOURTON AUSTRALIA','shop','Shopping / Subscriptions','Non-essential',-22.99],
+  ['2026-06-05','SQ *THE CORNER BAKEHOUSE AND ESPRESSO BAR SHOP 4 / 118 RIVERSIDE PARADE RIVERSIDE PARK VIC 3999','eat','Eat Out / Restaurant / Cafe','Non-essential',-18.40],
+  ['2026-06-03','FRESHWAY NORTHVALE 639 NORTHVALE','groc','Grocery / Supermarket','Essential',-61.32],
+  ['2026-06-01','GRIDPOWER ENERGY RETAIL','util','Utility / Electricity','Essential',-338.85],
+];
+
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDate = s => `${s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`; // same as Angular 'dd MMM yyyy'
+const fmtAmt = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const groupCls = g => g ? 'group-' + g.toLowerCase().replace(/\s+/g, '-') : '';
+const trash = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+
+function tableHtml(v) {
+  const body = rows.map(([d, desc, cat, sub, grp, amt], i) => {
+    const [catName, dot] = C[cat];
+    const id = `${v}-d${i}`;
+    return `<tr>
+      <td class="nowrap">${fmtDate(d)}</td>
+      <td class="desc-cell"><span class="description" id="${id}" title="${esc(desc)}">${esc(desc)}</span>
+        <button class="expand" type="button" aria-expanded="false" aria-controls="${id}">Show more</button></td>
+      <td>Amex</td>
+      <td><div class="picker"><button class="picker-trigger ${sub ? '' : 'empty'}" type="button" title="${esc(sub || 'Uncategorised')}">
+        ${sub ? `<span class="dot ${dot}"></span><span>${esc(sub)}</span>` : '<span>Uncategorised</span>'}</button></div></td>
+      <td><span class="category-chip" title="${esc(catName)}"><span class="dot ${dot}"></span><span class="txt">${esc(catName)}</span></span></td>
+      <td><span class="group-pill ${groupCls(grp)}">${grp || '-'}</span></td>
+      <td class="nowrap">${d.slice(0, 7)}</td>
+      <td class="amount-col ${amt < 0 ? 'negative' : ''}">${fmtAmt(amt)}</td>
+      <td class="actions-col"><button class="icon-btn" type="button" aria-label="Delete transaction (demo)">${trash}</button></td>
+    </tr>`;
+  }).join('');
+  return `<div class="card-head"><div><strong>Transactions</strong><span>Showing current API data.</span></div>
+    <div class="fake-btns"><i>Re-apply rules</i><i>Export CSV</i><i class="primary">Refresh</i></div></div>
+    <div class="table-wrap"><table>
+      <colgroup><col class="c-date"><col class="c-desc"><col class="c-bank"><col class="c-sub"><col class="c-cat"><col class="c-group"><col class="c-month"><col class="c-amount"><col class="c-actions"></colgroup>
+      <thead><tr><th>Date</th><th>Description</th><th>Bank</th><th>Sub-category</th><th>Category</th><th>Group</th><th>Month</th><th class="amount-col">Amount</th><th class="actions-col"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Actions</span></th></tr></thead>
+      <tbody>${body}</tbody></table></div>`;
+}
+
+const cards = { before: document.querySelector('.v-before'), after: document.querySelector('.v-after') };
+cards.before.innerHTML = tableHtml('before');
+cards.after.innerHTML = tableHtml('after');
+
+cards.after.addEventListener('click', e => {
+  const btn = e.target.closest('.expand');
+  if (!btn) return;
+  const d = document.getElementById(btn.getAttribute('aria-controls'));
+  const open = d.classList.toggle('expanded');
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open ? 'Show less' : 'Show more';
+  measure();
+});
+
+let vw = 1280;
+function isClamped(el) { return !el.classList.contains('expanded') && el.scrollHeight > el.clientHeight + 1; }
+
+function measure() {
+  const area = TABLE_AREA[vw];
+  document.getElementById('tw').textContent = `Table container: ${area}px (live app at ${vw}px viewport)`;
+  for (const [v, card] of Object.entries(cards)) {
+    card.style.width = area + 'px';
+    const stage = card.closest('.stage'), scaler = card.closest('.scaler');
+    const avail = stage.clientWidth || document.querySelector('main').clientWidth;
+    const s = Math.min(1, avail / area);
+    scaler.style.transform = `scale(${s})`;
+    // Show-more buttons only where text is actually clamped (or currently expanded).
+    if (v === 'after') card.querySelectorAll('.description').forEach(d => {
+      d.nextElementSibling.classList.toggle('show', d.classList.contains('expanded') || isClamped(d));
+    });
+    stage.style.height = Math.ceil(card.offsetHeight * s) + 'px';
+    const wrap = card.querySelector('.table-wrap'), table = card.querySelector('table');
+    const ths = [...table.querySelectorAll('thead th')];
+    const descs = [...card.querySelectorAll('.description')];
+    card.querySelectorAll('tbody tr').forEach(tr => tr.classList.toggle('clamp-hit', isClamped(tr.querySelector('.description'))));
+    const typical = descs.filter(d => d.textContent.length <= 40);
+    const clampedTypical = typical.filter(isClamped).length;
+    const clampedLong = descs.filter(d => d.textContent.length > 40).filter(isClamped).length;
+    const hscroll = wrap.scrollWidth > wrap.clientWidth + 1;
+    const dateWrap = [...table.querySelectorAll('tbody tr')].filter(tr => tr.children[0].offsetHeight && tr.children[0].firstChild && tr.children[0].scrollHeight > 0 &&
+      (() => { const r = document.createRange(); r.selectNodeContents(tr.children[0]); return r.getClientRects().length > 1; })()).length;
+    const w = i => Math.round(ths[i].offsetWidth);
+    document.getElementById('m-' + v).innerHTML = [
+      ['Description column', w(1) + 'px', v === 'after' ? 'good' : ''],
+      ['Sub-category', w(3) + 'px', ''],
+      ['Category', w(4) + 'px', ''],
+      ['Group', w(5) + 'px', ''],
+      ['≤40-char descriptions cut off', clampedTypical + ' / ' + typical.length, clampedTypical ? 'bad' : 'good'],
+      ['Very long, clamped', clampedLong + (v === 'after' ? ' (Show more available)' : ' (no way to read)'), v === 'after' ? 'good' : (clampedLong ? 'bad' : '')],
+      ['Dates wrapping', String(dateWrap), dateWrap ? 'bad' : 'good'],
+      ['Horizontal scroll', hscroll ? 'yes' : 'no', hscroll && vw >= 1280 ? 'bad' : ''],
+    ].map(([k, val, cls]) => `<span class="metric ${cls}">${k}: <b>${val}</b></span>`).join('');
+  }
+}
+
+function press(groupId, btn) { document.querySelectorAll(`#${groupId} button`).forEach(b => b.setAttribute('aria-pressed', String(b === btn))); }
+document.getElementById('widths').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; press('widths', b); vw = +b.dataset.w; measure(); });
+document.getElementById('views').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; press('views', b);
+  document.querySelectorAll('.version').forEach(s => s.hidden = !(b.dataset.v === 'both' || b.dataset.v === s.dataset.version));
+  measure();
+});
+document.getElementById('hl').addEventListener('change', e => document.body.classList.toggle('no-highlight', !e.target.checked));
+window.addEventListener('resize', measure);
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(measure);
+measure();
+</script>
+</body>
+</html>
